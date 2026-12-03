@@ -1,405 +1,363 @@
-<!DOCTYPE html>
+h<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>oai — Personal AI Companion</title>
-  <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#0B132B">
-  <script>
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(console.error);
-    }
-  </script>
+  <title>OAI Personal AI Companion</title>
   <style>
     :root {
-      --bg-primary: #070D1F;      /* Deep Navy Blue */
-      --bg-card: #0F1A38;         /* Elevated Navy Card */
-      --brand-blue: #2563EB;      /* Primary Tech Blue */
-      --brand-yellow: #FACC15;    /* Obhas Accent Yellow */
-      --brand-green: #10B981;     /* Active / Online Green */
-      --brand-red: #EF4444;       /* Alert / Recording Red */
-      --text-main: #F8FAFC;
+      --bg-primary: #070D16;
+      --brand-blue: #0F1A3B;
+      --brand-yellow: #FAC155;
+      --text-main: #FFFFFF;
       --text-muted: #94A3B8;
       --border-color: #1E293B;
     }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background-color: var(--bg-primary); color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column; }
-
-    /* Shell Header */
-    header { background: var(--bg-card); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); }
-    .brand-title { font-weight: 800; font-size: 1.2rem; color: var(--text-main); display: flex; align-items: center; gap: 8px; }
-    .brand-title span { color: var(--brand-yellow); }
-    .header-controls { display: flex; gap: 8px; }
-    .action-btn { background: var(--border-color); border: none; color: var(--text-main); padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; }
-    .action-btn.primary { background: var(--brand-blue); font-weight: 600; }
-
-    /* App Container */
-    #app-viewport { flex: 1; max-width: 600px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; position: relative; background: var(--bg-primary); }
-
-    /* Screen Views */
-    .screen { display: none; flex: 1; padding: 16px; overflow-y: auto; padding-bottom: 100px; }
-    .screen.active { display: flex; flex-direction: column; gap: 16px; }
-    h2 { font-size: 1.2rem; color: var(--brand-yellow); margin-bottom: 4px; }
-
-    /* Command Hub */
-    .hero-card { background: var(--bg-card); border-radius: 12px; padding: 20px; text-align: center; border: 1px solid var(--border-color); }
-    .status-badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(16, 185, 129, 0.1); color: var(--brand-green); padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; margin-bottom: 12px; }
-    .status-dot { width: 8px; height: 8px; background: var(--brand-green); border-radius: 50%; animate: pulse 1.5s infinite; }
-    .command-input-container { display: flex; gap: 8px; margin-top: 16px; }
-    input[type="text"], select, textarea { flex: 1; background: var(--bg-primary); border: 1px solid var(--border-color); color: var(--text-main); padding: 12px; border-radius: 8px; outline: none; }
-    input[type="text"]:focus { border-color: var(--brand-yellow); }
-    .icon-btn { background: var(--brand-blue); border: none; color: white; width: 44px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 1.2rem; }
-    .icon-btn.recording { background: var(--brand-red); animation: pulse-red 1.5s infinite; }
-
-    /* Persistent Bottom Bar */
-    .bottom-bar { position: sticky; bottom: 0; background: var(--bg-card); padding: 12px 16px; display: flex; justify-content: space-around; border-top: 1px solid var(--border-color); z-index: 100; }
-    .nav-tab { background: none; border: none; color: var(--text-muted); display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 0.75rem; cursor: pointer; }
-    .nav-tab.active { color: var(--brand-yellow); font-weight: 600; }
-
-    /* UI Cards & Lists */
-    .card { background: var(--bg-card); border-radius: 12px; padding: 16px; border: 1px solid var(--border-color); }
-    .routine-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .routine-btn { background: var(--bg-primary); border: 1px solid var(--border-color); color: var(--text-main); padding: 12px; border-radius: 8px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
-    .routine-btn:hover { border-color: var(--brand-blue); }
-    .routine-btn span { font-size: 0.75rem; color: var(--text-muted); }
-
-    /* Logs & Activity */
-    .activity-log { background: #050A18; border-radius: 8px; padding: 12px; height: 150px; overflow-y: auto; font-family: monospace; font-size: 0.85rem; color: var(--brand-green); display: flex; flex-direction: column; gap: 6px; }
-
-    /* Modals & Drawers */
-    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(7, 13, 31, 0.85); z-index: 1000; align-items: center; justify-content: center; padding: 16px; }
-    .modal.open { display: flex; }
-    .modal-content { background: var(--bg-card); width: 100%; max-width: 500px; border-radius: 16px; padding: 24px; border: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 16px; }
-
-    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
-    @keyframes pulse-red { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      margin: 0;
+      padding-bottom: 80px;
+    }
+    .view-section { display: none; padding: 16px; }
+    .view-section.active { display: block; }
+    .hidden { display: none !important; }
+    .card {
+      background: var(--brand-blue);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    h2, h3 { margin-top: 0; color: var(--brand-yellow); }
+    .input-group { display: flex; gap: 8px; }
+    input[type="text"], textarea, select {
+      flex: 1;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 12px;
+      border-radius: 8px;
+    }
+    button {
+      background: var(--brand-blue);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      padding: 12px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:active { filter: brightness(0.9); }
+    .nav-tab.active { color: var(--brand-yellow); border-top: 2px solid var(--brand-yellow); }
+    #automation-log, .output-box {
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      padding: 12px;
+      border-radius: 8px;
+      font-family: monospace;
+      font-size: 0.9em;
+      max-height: 150px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      width: 100%;
+      background: var(--brand-blue);
+      display: flex;
+      justify-content: space-around;
+      padding: 10px 0;
+      border-top: 1px solid var(--border-color);
+      z-index: 1000;
+    }
+    .nav-tab {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-size: 0.8em;
+    }
+    .grid-apps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .app-launcher { height: 80px; font-size: 1.1em; display: flex; align-items: center; justify-content: center; }
+    body.class-mode-active { filter: grayscale(50%); background-color: #04060b; }
+    #saved-notes-list { list-style: none; padding: 0; }
+    #saved-notes-list li {
+      background: var(--bg-primary);
+      margin-bottom: 8px;
+      padding: 10px;
+      border-radius: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .del-note { background: #991b1b; color: white; border: none; padding: 4px 8px; border-radius: 4px; }
   </style>
 </head>
 <body>
 
-  <!-- Shell Header -->
-  <header>
-    <div class="brand-title"><span>oai</span> Companion</div>
-    <div class="header-controls">
-      <button class="action-btn" onclick="openSafetyModal()">🛡️ Permissions</button>
-      <button class="action-btn primary" onclick="toggleViewport()">📱 Toggle View</button>
-    </div>
-  </header>
-
-  <!-- App Viewport -->
-  <div id="app-viewport">
-
-    <!-- Screen 1: Command Hub -->
-    <div id="screen-hub" class="screen active">
-      <div class="hero-card">
-        <div class="status-badge"><span class="status-dot"></span> oai Engine Online</div>
+  <!-- Main Content Views -->
+  <main id="app-views">
+    <!-- 1. Hub View -->
+    <section id="view-hub" class="view-section active">
+      <div class="card">
         <h2>Command Hub</h2>
-        <p style="color: var(--text-muted); font-size: 0.9rem;">What would you like me to manage or look up right now?</p>
-        <div class="command-input-container">
-          <input type="text" id="command-input" placeholder="e.g., Turn on Do Not Disturb...">
-          <button class="icon-btn recording" id="mic-btn" onclick="toggleRecording()">🎤</button>
-          <button class="icon-btn" onclick="handleSendTextCommand()">➤</button>
+        <div class="input-group">
+          <input type="text" id="command-input" placeholder="e.g., Turn on Do Not Disturb..." />
+          <button id="mic-btn" type="button">🎤</button>
+          <button id="send-btn" type="button">➤</button>
         </div>
       </div>
-
       <div class="card">
-        <h3 style="font-size: 1rem; color: var(--brand-blue); margin-bottom: 8px;">Live Automation Log</h3>
-        <div class="activity-log" id="activity-log">
-          <div>[SYSTEM] oai v3.0 initialized. Ready for commands.</div>
-        </div>
+        <h3>Live Automation Log</h3>
+        <div id="automation-log">[SYSTEM] oai v3.0 initialized. Ready for commands.</div>
       </div>
-    </div>
+    </section>
 
-    <!-- Screen 2: Phone Apps & Routines -->
-    <div id="screen-apps" class="screen">
-      <h2>Apps & Routines</h2>
-      <div class="routine-grid">
-        <button class="routine-btn" onclick="runMacroRoutine('focus_mode')">
-          <strong>🧠 Study Focus Mode</strong>
-          <span>Mutes notifications & enables reading mode.</span>
-        </button>
-        <button class="routine-btn" onclick="runMacroRoutine('wind_down')">
-          <strong>🌙 Evening Wind-Down</strong>
-          <span>Dims screen, sets alarm & locks apps.</span>
-        </button>
-        <button class="routine-btn" onclick="runMacroRoutine('launch_class')">
-          <strong>🎓 Launch Class Companion</strong>
-          <span>Opens Class Mode & starts audio stream.</span>
-        </button>
-        <button class="routine-btn" onclick="openSafetyModal()">
-          <strong>⚙️ Configure Webhooks</strong>
-          <span>Set MacroDroid/Tasker bridge URLs.</span>
-        </button>
+    <!-- 2. Apps View -->
+    <section id="view-apps" class="view-section hidden">
+      <h2>Quick Apps</h2>
+      <div class="grid-apps">
+        <button class="app-launcher" data-url="https://open.spotify.com">Spotify</button>
+        <button class="app-launcher" data-url="https://web.whatsapp.com">WhatsApp</button>
+        <button class="app-launcher" data-url="https://mail.google.com">Gmail</button>
+        <button class="app-launcher" data-url="https://calendar.google.com">Calendar</button>
       </div>
+    </section>
 
-      <div class="card" style="margin-top: 16px;">
-        <h3 style="font-size: 1rem; color: var(--brand-white); margin-bottom: 8px;">System Toggles</h3>
-        <div style="display: flex; gap: 8px; margin-top: 8px;">
-          <input type="text" id="toggle-name" placeholder="Target hardware (e.g. Wi-Fi)..." style="flex: 1;">
-          <button class="action-btn primary" onclick="triggerSystemToggle()">Toggle</button>
-        </div>
-      </div>
-    </div>
+    <!-- 3. Messages View -->
+    <section id="view-messages" class="view-section hidden">
+      <h2>Quick Message</h2>
+      <input type="text" id="msg-recipient" placeholder="Recipient name or phone" />
+      <textarea id="msg-body" placeholder="Message text..."></textarea>
+      <button id="send-msg-btn" type="button">Draft / Send via AI</button>
+    </section>
 
-    <!-- Screen 3: Smart Messaging -->
-    <div id="screen-messages" class="screen">
-      <h2>Smart Messaging Assistant</h2>
-      <div class="card">
-        <label style="display: block; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px;">Paste Incoming Message Thread</label>
-        <textarea id="msg-input" rows="4" placeholder="Paste WhatsApp or email thread here..."></textarea>
-      </div>
+    <!-- 4. Notes View -->
+    <section id="view-notes" class="view-section hidden">
+      <h2>Quick Notes</h2>
+      <textarea id="note-area" rows="6" placeholder="Write or dictate notes..."></textarea>
+      <button id="save-note-btn" type="button">Save Note</button>
+      <ul id="saved-notes-list"></ul>
+    </section>
 
-      <div class="card">
-        <label style="display: block; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px;">Select Rewrite Tone</label>
-        <select id="tone-select" style="width: 100%; margin-bottom: 16px;">
-          <option value="Professional & Direct">Professional & Direct</option>
-          <option value="Casual & Friendly">Casual & Friendly</option>
-          <option value="Concise / TL;DR">Concise / TL;DR</option>
-        </select>
-        <button class="action-btn primary" style="width: 100%; padding: 12px;" onclick="processMessage()">Summarize & Draft Reply</button>
-      </div>
+    <!-- 5. Translate View -->
+    <section id="view-translate" class="view-section hidden">
+      <h2>AI Translator</h2>
+      <select id="target-lang">
+        <option value="Spanish">Spanish</option>
+        <option value="French">French</option>
+        <option value="Yoruba">Yoruba</option>
+        <option value="Igbo">Igbo</option>
+        <option value="Hausa">Hausa</option>
+        <option value="German">German</option>
+      </select>
+      <textarea id="translate-input" placeholder="Enter text to translate..."></textarea>
+      <button id="translate-btn" type="button">Translate</button>
+      <div id="translate-output" class="output-box">Translation will appear here...</div>
+    </section>
 
-      <div class="card" id="reply-output-card" style="display: none; border-color: var(--brand-green);">
-        <h3 style="font-size: 0.9rem; color: var(--brand-green);">Suggested Reply:</h3>
-        <p id="reply-text" style="margin: 8px 0; font-size: 1rem;"></p>
-        <button class="action-btn primary" style="background: var(--brand-green);" onclick="confirmAndSendMessage()">Approve & Send</button>
-      </div>
-    </div>
+    <!-- 6. Class Mode View -->
+    <section id="view-class" class="view-section hidden">
+      <h2>Class Mode</h2>
+      <button id="toggle-class-mode-btn" type="button">Enable Focus & Lecture Mode</button>
+      <div id="class-status" style="margin: 12px 0; color: var(--text-muted);">Status: Inactive</div>
+      <textarea id="lecture-notes" rows="6" placeholder="Paste lecture transcript to summarize..."></textarea>
+      <button id="summarize-lecture-btn" type="button">Summarize Lecture</button>
+      <div id="lecture-summary" class="output-box">Summary will appear here...</div>
+    </section>
+  </main>
 
-    <!-- Screen 4: Notes & Knowledge Vault -->
-    <div id="screen-notes" class="screen">
-      <h2>Notes & Tasks</h2>
-      <div class="card">
-        <input type="text" id="note-title" placeholder="Note Title (e.g. Algorithms Lecture)" style="width: 100%; margin-bottom: 12px;">
-        <textarea id="note-body" rows="6" placeholder="Type or dictate your notes here..."></textarea>
-        <div style="display: flex; gap: 8px; margin-top: 12px;">
-          <input type="text" id="note-tags" placeholder="Tags (comma separated, e.g. #Study, #Dev)" style="flex: 1;">
-          <button class="action-btn primary" onclick="saveNote()">Save Note</button>
-        </div>
-      </div>
+  <!-- Bottom Navigation Bar -->
+  <nav class="bottom-nav">
+    <button class="nav-tab active" data-tab="hub">Hub</button>
+    <button class="nav-tab" data-tab="apps">Apps</button>
+    <button class="nav-tab" data-tab="messages">Messages</button>
+    <button class="nav-tab" data-tab="notes">Notes</button>
+    <button class="nav-tab" data-tab="translate">Translate</button>
+    <button class="nav-tab" data-tab="class">Class Mode</button>
+  </nav>
 
-      <div class="card">
-        <h3>Saved Vault</h3>
-        <div id="notes-list" style="margin-top: 12px; display: flex; flex-direction: column; gap: 8px;"></div>
-      </div>
-    </div>
-
-    <!-- Screen 5: Real-Time Translator -->
-    <div id="screen-translate" class="screen">
-      <h2>Live Translator</h2>
-      <div class="card">
-        <textarea id="trans-input" rows="3" placeholder="Enter text to translate..."></textarea>
-        <div style="display: flex; gap: 8px; margin-top: 12px;">
-          <select id="source-lang"><option value="English">English</option><option value="Yoruba">Yoruba</option><option value="Pidgin">Nigerian Pidgin</option></select>
-          <span style="align-self: center;">→</span>
-          <select id="target-lang"><option value="Yoruba">Yoruba</option><option value="Pidgin">Nigerian Pidgin</option><option value="English">English</option></select>
-        </div>
-        <button class="action-btn primary" style="width: 100%; margin-top: 12px;" onclick="runTranslation()">Translate Now</button>
-      </div>
-
-      <div class="card">
-        <strong>Translation Result:</strong>
-        <p id="trans-output" style="margin-top: 8px; font-size: 1.1rem; color: var(--brand-yellow);"></p>
-      </div>
-    </div>
-
-    <!-- Screen 6: Class Mode -->
-    <div id="screen-class" class="screen">
-      <h2>Class Lecture Companion</h2>
-      <div class="hero-card">
-        <div id="lecture-timer" style="font-size: 2rem; font-weight: 700; font-family: monospace; color: var(--brand-yellow);">00:00:00</div>
-        <p style="color: var(--text-muted); margin: 8px 0;">Live Lecture Capturing Active</p>
-        <div style="display: flex; gap: 12px; justify-content: center;">
-          <button class="action-btn primary" id="class-start-btn" onclick="startClassLecture()">Start Class Mode</button>
-          <button class="action-btn" id="class-stop-btn" onclick="stopClassLecture()" disabled>Stop & Summarize</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3>Live Lecture Stream</h3>
-        <div class="activity-log" id="class-transcript" style="height: 120px;"></div>
-      </div>
-
-      <div class="card">
-        <h3>Post-Class Study Pack</h3>
-        <div id="study-pack-output" style="font-size: 0.9rem; line-height: 1.5; color: var(--text-muted);">
-          Stop class mode to generate instant summaries, exam flags, and flashcards.
-        </div>
-      </div>
-    </div>
-
-  </div>
-
-  <!-- Persistent Bottom Bar -->
-  <div class="bottom-bar">
-    <button class="nav-tab active" onclick="switchScreen('hub')"><span>🏠</span> Hub</button>
-    <button class="nav-tab" onclick="switchScreen('apps')"><span>📱</span> Apps</button>
-    <button class="nav-tab" onclick="switchScreen('messages')"><span>💬</span> Messages</button>
-    <button class="nav-tab" onclick="switchScreen('notes')"><span>📝</span> Notes</button>
-    <button class="nav-tab" onclick="switchScreen('translate')"><span>🌐</span> Translate</button>
-    <button class="nav-tab" onclick="switchScreen('class')"><span>🎓</span> Class Mode</button>
-  </div>
-
-  <!-- Permissions & Webhook Modal -->
-  <div id="safety-modal" class="modal">
-    <div class="modal-content">
-      <h2>🛡️ Permissions & Security Gate</h2>
-      <p style="font-size: 0.85rem; color: var(--text-muted);">Configure your phone's automation bridge and approval rules.</p>
-      
-      <div>
-        <label style="display: block; font-size: 0.85rem; margin-bottom: 4px;">MacroDroid / Tasker Webhook URL</label>
-        <input type="text" id="webhook-url" placeholder="https://trigger.macrodroid.com/..." style="width: 100%;">
-      </div>
-
-      <div style="display: flex; align-items: center; gap: 8px;">
-        <input type="checkbox" id="require-auth" checked>
-        <label for="require-auth" style="font-size: 0.9rem;">Require Explicit Approval Before Sending Messages</label>
-      </div>
-
-      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
-        <button class="action-btn" onclick="closeSafetyModal()">Close</button>
-        <button class="action-btn primary" onclick="savePermissions()">Save Settings</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Application Logic -->
   <script>
-    let isRecording = false;
-    let lectureTimerInterval = null;
-    let lectureSeconds = 0;
-    let mediaRecorder = null;
-    let audioChunks = [];
+  document.addEventListener("DOMContentLoaded", () => {
+    const navTabs = document.querySelectorAll(".nav-tab");
+    const viewSections = document.querySelectorAll(".view-section");
+    const logBox = document.getElementById("automation-log");
 
-    // Screen Switching
-    window.switchScreen = function(screenId) {
-      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-      document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
-      
-      document.getElementById(`screen-${screenId}`).classList.add('active');
-      event.currentTarget.classList.add('active');
-      log(`Switched to ${screenId.toUpperCase()} screen.`);
-    };
-
-    // Logging Helper
-    function log(message) {
-      const logBox = document.getElementById('activity-log');
-      const time = new Date().toLocaleTimeString();
-      logBox.innerHTML += `<div>[${time}] ${message}</div>`;
+    function appendLog(source, message) {
+      const line = document.createElement("div");
+      line.textContent = `[${source}] ${message}`;
+      logBox.appendChild(line);
       logBox.scrollTop = logBox.scrollHeight;
     }
 
-    // Backend AI Bridge
-    async function askOaiBackend(prompt, systemInstruction = "") {
+    async function callBackendAPI(prompt, mode = "general") {
       try {
-        const res = await fetch('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt, systemInstruction })
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, mode }),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'AI request failed');
-        return data.reply;
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "API Error");
+        return data.reply || JSON.stringify(data);
       } catch (err) {
-        log(`[ERROR] ${err.message}`);
+        appendLog("ERROR", err.message);
         return `Error: ${err.message}`;
       }
     }
 
-    // Command Parser
-    window.handleSendTextCommand = async function() {
-      const input = document.getElementById('command-input');
-      const text = input.value.trim();
+    // 1. Tab Navigation
+    navTabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const target = tab.getAttribute("data-tab");
+        navTabs.forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        viewSections.forEach((section) => {
+          if (section.id === `view-${target}`) {
+            section.classList.remove("hidden");
+            section.classList.add("active");
+          } else {
+            section.classList.add("hidden");
+            section.classList.remove("active");
+          }
+        });
+        appendLog("NAV", `Switched to ${target.toUpperCase()}`);
+      });
+    });
+
+    // 2. Hub Commands & Mic
+    const commandInput = document.getElementById("command-input");
+    const sendBtn = document.getElementById("send-btn");
+    const micBtn = document.getElementById("mic-btn");
+
+    async function executeHubCommand() {
+      const text = commandInput.value.trim();
       if (!text) return;
-
-      log(`User command: "${text}"`);
-      input.value = '';
-
-      const systemPrompt = `You are oai, an AI assistant controlling a phone and apps. Categorize the user command and return a JSON action: {"action": "toggle_setting" | "open_app" | "general_response", "target": "setting_or_app_name", "reply": "spoken confirmation response"}`;
-      
-      const response = await askOaiBackend(text, systemPrompt);
-      log(`oai: Processing command...`);
-      // Simulate execution delay
-      setTimeout(() => {
-        log(`oai: Executed action successfully.`);
-      }, 1000);
-    };
-
-    // MacroDroid Webhook Trigger
-    window.runMacroRoutine = async function(routineId) {
-      log(`Triggering routine: ${routineId}`);
-      const webhookUrl = localStorage.getItem('oai_webhook_url') || '';
-      if (webhookUrl) {
-        try {
-          await fetch(webhookUrl, {
-            method: 'POST',
-            body: JSON.stringify({ routine: routineId })
-          });
-          log(`Webhook dispatched for ${routineId}`);
-        } catch (e) {
-          log(`Webhook failed, executing fallback UI routine.`);
-        }
-      } else {
-        log(`No webhook configured. Executing localized routine simulation.`);
-      }
-    };
-
-    // Smart Messaging
-    window.processMessage = async function() {
-      const thread = document.getElementById('msg-input').value;
-      const tone = document.getElementById('tone-select').value;
-      if (!thread) return;
-
-      log(`Processing message thread for reply in ${tone} tone.`);
-      const prompt = `Draft a ${tone} reply to the following conversation thread:\n\n${thread}`;
-      const reply = await askOaiBackend(prompt);
-
-      document.getElementById('reply-text').innerText = reply;
-      document.getElementById('reply-output-card').style.display = 'block';
-    };
-
-    window.confirmAndSendMessage = function() {
-      const msg = document.getElementById('reply-text').innerText;
-      log(`Message sent: "${msg}"`);
-      alert('Message successfully dispatched!');
-      document.getElementById('reply-output-card').style.display = 'none';
-      document.getElementById('msg-input').value = '';
-    };
-
-    // Notes Vault
-    window.saveNote = function() {
-      const title = document.getElementById('note-title').value;
-      const body = document.getElementById('note-body').value;
-      const tags = document.getElementById('note-tags').value;
-      if (!title || !body) return;
-
-      const noteObj = { title, body, tags, date: new Date().toLocaleDateString() };
-      let notes = JSON.parse(localStorage.getItem('oai_notes') || '[]');
-      notes.push(noteObj);
-      localStorage.setItem('oai_notes', JSON.stringify(notes));
-
-      log(`Saved note: "${title}"`);
-      renderNotes();
-      document.getElementById('note-title').value = '';
-      document.getElementById('note-body').value = '';
-      document.getElementById('note-tags').value = '';
-    };
-
-    function renderNotes() {
-      const list = document.getElementById('notes-list');
-      const notes = JSON.parse(localStorage.getItem('oai_notes') || '[]');
-      list.innerHTML = notes.map(n => `
-        <div class="card" style="padding: 12px;">
-          <strong>${n.title}</strong>
-          <p style="font-size: 0.85rem; margin: 4px 0;">${n.body}</p>
-          <span style="font-size: 0.75rem; color: var(--brand-yellow);">${n.tags}</span>
-        </div>
-      `).join('');
+      appendLog("USER", text);
+      commandInput.value = "";
+      const reply = await callBackendAPI(text, "command");
+      appendLog("OAI", reply);
     }
 
-    // Live Translator
-    window.runTranslation = async function() {
-      const text = document.getElementById('trans-input').value;
-   
+    sendBtn?.addEventListener("click", executeHubCommand);
+    commandInput?.addEventListener("keypress", (e) => {
+      if (e.key === "Enter") executeHubCommand();
+    });
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition && micBtn) {
+      const recognition = new SpeechRecognition();
+      recognition.lang = "en-US";
+      micBtn.addEventListener("click", () => {
+        try {
+          recognition.start();
+          appendLog("MIC", "Listening...");
+        } catch (e) {
+          appendLog("MIC", "Already listening.");
+        }
+      });
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        commandInput.value = transcript;
+        executeHubCommand();
+      };
+    }
+
+    // 3. Apps Launcher
+    document.querySelectorAll(".app-launcher").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const url = btn.getAttribute("data-url");
+        appendLog("APPS", `Launching ${btn.textContent}`);
+        window.open(url, "_blank");
+      });
+    });
+
+    // 4. Messages Handler
+    const sendMsgBtn = document.getElementById("send-msg-btn");
+    sendMsgBtn?.addEventListener("click", async () => {
+      const recipient = document.getElementById("msg-recipient").value.trim();
+      const body = document.getElementById("msg-body").value.trim();
+      if (!recipient || !body) return;
+      appendLog("MSG", `Processing message for ${recipient}`);
+      const polished = await callBackendAPI(`Prepare message to ${recipient}: "${body}"`, "message");
+      appendLog("OAI", polished);
+    });
+
+    // 5. Notes LocalStorage
+    const noteArea = document.getElementById("note-area");
+    const saveNoteBtn = document.getElementById("save-note-btn");
+    const notesList = document.getElementById("saved-notes-list");
+
+    function renderNotes() {
+      if (!notesList) return;
+      const notes = JSON.parse(localStorage.getItem("oai_notes") || "[]");
+      notesList.innerHTML = notes.map((n, i) => 
+        `<li>${n} <button data-idx="${i}" class="del-note">✕</button></li>`
+      ).join("");
+    }
+
+    saveNoteBtn?.addEventListener("click", () => {
+      const text = noteArea.value.trim();
+      if (!text) return;
+      const notes = JSON.parse(localStorage.getItem("oai_notes") || "[]");
+      notes.unshift(text);
+      localStorage.setItem("oai_notes", JSON.stringify(notes));
+      noteArea.value = "";
+      renderNotes();
+      appendLog("NOTES", "Saved.");
+    });
+
+    notesList?.addEventListener("click", (e) => {
+      if (e.target.classList.contains("del-note")) {
+        const idx = Number(e.target.getAttribute("data-idx"));
+        const notes = JSON.parse(localStorage.getItem("oai_notes") || "[]");
+        notes.splice(idx, 1);
+        localStorage.setItem("oai_notes", JSON.stringify(notes));
+        renderNotes();
+      }
+    });
+    renderNotes();
+
+    // 6. Translator
+    const translateBtn = document.getElementById("translate-btn");
+    translateBtn?.addEventListener("click", async () => {
+      const text = document.getElementById("translate-input").value.trim();
+      const lang = document.getElementById("target-lang").value;
+      const output = document.getElementById("translate-output");
+      if (!text) return;
+      output.textContent = "Translating...";
+      const result = await callBackendAPI(`Translate to ${lang}: ${text}`, "translate");
+      output.textContent = result;
+    });
+
+    // 7. Class Mode
+    let classModeActive = false;
+    const toggleClassBtn = document.getElementById("toggle-class-mode-btn");
+    const classStatus = document.getElementById("class-status");
+    const summarizeBtn = document.getElementById("summarize-lecture-btn");
+
+    toggleClassBtn?.addEventListener("click", () => {
+      classModeActive = !classModeActive;
+      document.body.classList.toggle("class-mode-active", classModeActive);
+      classStatus.textContent = classModeActive ? "Status: ACTIVE" : "Status: Inactive";
+      toggleClassBtn.textContent = classModeActive ? "Disable Class Mode" : "Enable Focus & Lecture Mode";
+    });
+
+    summarizeBtn?.addEventListener("click", async () => {
+      const notes = document.getElementById("lecture-notes").value.trim();
+      const summaryBox = document.getElementById("lecture-summary");
+      if (!notes) return;
+      summaryBox.textContent = "Summarizing...";
+      const summary = await callBackendAPI(`Summarize these lecture notes:\n${notes}`, "class");
+      summaryBox.textContent = summary;
+    });
+  });
+  </script>
+</body>
+  </html>
+  
